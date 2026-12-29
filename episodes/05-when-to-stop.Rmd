@@ -27,13 +27,13 @@ exercises: 2
 ## Test adequacy and code coverage
 "How do I know when I've tested my code enough?" is a common question when writing tests.
 Unfortunately, this ([provably](https://en.wikipedia.org/wiki/Rice's_theorem)) has no general answer, but we can't write tests forever!
-Fortunately, *test adequacy criteria* can help us determine how well we have tested our code and whether we have tested it enough.
+Instead, we look for proxy measures that can help us determine how well we have tested our code and whether we have tested it enough.
 
 *Code coverage* is a very common test adequacy metric that measures the percentage of code in a project that was executed (or "covered") by a particular test (or set of tests).
 Intuitively, if parts of your code have not been run by your tests, then you know that those parts of the code are untested and could contain faults.
-Code coverage is not a perfect metric --- 100% coverage does not guarantee a fault-free code base --- but it can help you to direct your testing efforts and give you some idea of when you have written enough tests.
+Code coverage is not a perfect metric --- 100% coverage does not guarantee a fault-free code base --- but it can help you to direct your testing efforts and serves as a minimum standard to aim for.
 
-We can measure the code coverage at various different levels of granularity, but the most common coverage metric is *line coverage*.
+We can measure the code coverage at various different levels of granularity, but the most common coverage metric is *line coverage* (also known as *statement* coverage).
 As an example, consider again the `remove_negative_values` function from the previous section:
 
 ```python
@@ -84,7 +84,7 @@ files/02-simple-tests/test_calculator.py      10      2    80%
 TOTAL                                         14      2    86%
 ```
 
-For each file, we see the name of the file, the total number of statemengs that could be covered (`Stmts`), the number of statements that were covered (`Cover`), and the number that weren't (`Miss`).
+For each file, we see the name of the file, the total number of statements that could be covered (`Stmts`), the number of statements that were covered (`Cover`), and the number that weren't (`Miss`).
 Note that the number under `Stmts` may not perfectly match the number of lines in your code file, since blank lines and comments are not counted since they cannot be executed.
 
 For larger projects, examining the code coverage in the terminal can be arduous.
@@ -102,32 +102,97 @@ You will then see a report of the coverage of each of your code files, similar t
 To view a file individually, click on its name.
 Covered lines are will be marked in green.
 Uncovered lines will be highlighted in red.
-You can then use this information to design additional tests (or modify your existing tests) to cover the uncovred lines.
+You can then use this information to design additional tests (or modify your existing tests) to cover the uncovered lines.
 
 ![Coverage of an individual file with covered and uncovered lines highlighted.](fig/coverage-html-module.png)
 
-## Gaming the system
+## Choosing test inputs
 
+Although tests "harden" your code, even 100% coverage does not guarantee that your code is free of all bugs.
+Consider again the `remove_negative_values` function from above.
+Here, there is a bug where we test if values are greater than zero rather than greater than *or equal to* zero.
+The `test_remove_negative_values` function achieves 100% coverage, but does not reveal the bug.
+
+```python
+def remove_negative_values(data: list):
+    data_negatives_removed = []
+    for i in range(len(data)):
+        if data[i] > 0:
+            data_negatives_removed.append(data[i])
+    return data
+
+def test_remove_negative_values():
+    data = [2, 4, -6, -8, -10]
+    assert remove_negative_values(data) == [2, 4]
+```
+
+The only way to guarantee that our code is bug-free is to test it for every possible input.
+This is often impractical, so it can be helpful to *partition* the input space into categories that should elicit the same kind of behaviour.
+With `remove_negative_values`, this would be "negative values" and "positive" values.
+It is also helpful to test so called *boundary values*, such as 0, as well as very large and very small inputs, which sometimes behave erratically.
+
+<!-- TODO: Can we put this in a little "extra" box? -->
+
+[Property-based testing](https://en.wikipedia.org/wiki/Property_testing) frameworks such as [hypothesis](https://hypothesis.readthedocs.io/en/latest/) and [QuickCheck](https://en.wikipedia.org/wiki/QuickCheck) take the guesswork out of choosing test inputs.
+Rather than specifying concrete inputs and outputs, you specify abstract properties such as "the output of `remove_negative_values` should not contain all the positive values contained in the input, none of the negative values, and no other values".
+The frameworks then generate lots of random inputs when the tests are run in search of one that violates the property.
 
 ## Dead code
 
+"Dead code" refers to code that can never be executed for any input to the program.
+As a trivial example, consider the following `if` statement.
+Since 5 is never greater than 7, the body of the `if` statement will never be executed, preventing your tests from achieving 100% coverage.
 
+```
+x = -1
+if x > 0:
+  print("This will never happen")
+```
 
+While such trivial instances of this are unlikely, it can be extremely difficult to tell the difference between true dead code and code that just runs extremely rarely.
+Unfortunately, there is no general way to detect dead code.
 
-## Should we aim for 100% test coverage?
+## Excluding code from coverage measurement
+Sometimes we may have code that we don't want to include in the test coverage measurement.
+For example, we may have some code that opens a dialogue for human interaction.
+We can [exclude this from the coverage measurement](https://coverage.readthedocs.io/en/latest/excluding.html) by adding the "magic" comment `# pragma: no cover` at the end of the line.
+If you add this to lines such as `if` statements, loops, class and function definitions, etc. that wrap inner code, that inner code is automatically excluded.
 
-Although tests add reliability to your code, it's not always practicable to spend so much development time writing tests.
-When time is limited, it's often better to only write tests for the most critical parts of the code as opposed to rigorously testing every function.
+```
+import matplotlib.pyplot as plt
+def plot_graph(x, y, show=False):
+  plt.scatter(x, y)
+  if show:
+    # We don't want to test this as it opens a window
+    plt.show() # pragma: no cover
+  else:
+    plt.savefig("figure.png")
+```
 
-You should discuss with your team how much of the code you think should be tested, and what the most critical parts of the code are in order to prioritize your time.
+While this can be helpful in certain specific circumstances, you shouldn't use it simply to avoid writing tests for "hard to reach" bits of code.
+It is better to be open about which parts of your code are untested than to try to artificially inflate your "score".
+Where you do choose to use `no cover`, it is advisable to put a short explanation as to why you have used it.
+
+## Should we aim for 100% coverage?
+
+Achieving 100% coverage can be difficult and time-consuming, and writing tests that you know will trivially pass just to increase your coverage "score" is not always a good use of your time.
+When time is limited, you should prioritise testing the key functionality of your code as opposed to fastidiously testing every trivial detail to make the coverage go up.
+You should discuss testing standards with your team, and what the most critical parts of the code are in order to prioritise your time.
+
+In general, a good strategy is to begin by writing tests for the most critical properties you know your code should satisfy.
+Then, have a look at the coverage and add tests that execute any missing statements.
+You can iterate this process as many times as you need to, prioritising the most critical properties and parts of the system.
+
+Even well-tested code often still contains bugs that may reveal themselves in the future, during normal operation.
+When you fix bugs, it is a good idea to add a test that fails for the buggy version of your code and passes for the fixed version, even if it doesn't change the coverage.
+This helps to "harden" your code against the bug being re-introduced in the future.
 
 ::::::::::::::::::::::::::::::::::::: keypoints
 
-- Complex functions can be broken down into smaller, testable units.
-- Testing each unit separately is called unit testing.
-- The AAA pattern is a good way to structure your tests.
-- Test driven development can help you to write clean, maintainable code.
-- Randomness in tests can be made deterministic using random seeds.
-- Adding tests to an existing project can be done incrementally, starting with regression tests.
+- Code that has not been executed has not been tested.
+- We can use statement coverage to indicate that our test suite at least executes all our code.
+- While 100% coverage is desirable, it is not always practically achievable.
+- Even with 100% coverage, some bugs may remain.
+- Prioritise testing key *properties* of your system rather than achieving maximal coverage.
 
 ::::::::::::::::::::::::::::::::::::::::::::::::

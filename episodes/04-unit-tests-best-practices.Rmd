@@ -438,3 +438,14 @@ that the output is still 23 when you make changes to the code.
 
 After adding regression tests, you can start adding unit tests to the individual functions in your code, starting with the more commonly used / likely to break functions such as ones
 that handle data processing or input/output.
+
+::::::::::::::::::::::::::::::::::::: keypoints
+
+- Complex functions can be broken down into smaller, testable units.
+- Testing each unit separately is called unit testing.
+- The AAA pattern is a good way to structure your tests.
+- Test driven development can help you to write clean, maintainable code.
+- Randomness in tests can be made deterministic using random seeds.
+- Adding tests to an existing project can be done incrementally, starting with regression tests.
+
+::::::::::::::::::::::::::::::::::::::::::::::::
